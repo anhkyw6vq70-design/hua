@@ -1,0 +1,514 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成绩分层分析系统</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f5f7fa; color: #333; min-height: 100vh;
+}
+.container { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+h1 { font-size: 22px; margin-bottom: 4px; color: #1a1a2e; }
+.subtitle { font-size: 13px; color: #888; margin-bottom: 24px; }
+.upload-area {
+  background: #fff; border: 2px dashed #ccc; border-radius: 8px;
+  padding: 40px 20px; text-align: center; cursor: pointer;
+  transition: border-color .25s, background .25s;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
+.upload-area:hover { border-color: #4a90d9; background: #f8fbff; }
+.upload-area.dragover { border-color: #4a90d9; background: #eef4fb; }
+.upload-area.has-file { border-style: solid; border-color: #4caf50; background: #f0faf0; flex-direction: column; gap: 12px; }
+.upload-area .inner-content { display: flex; flex-direction: column; align-items: center; }
+.upload-area .file-name-display { display: none; font-size: 14px; color: #2e7d32; font-weight: 500; }
+.upload-area.has-file .file-name-display { display: block; }
+.upload-area.has-file .upload-icon-text { display: none; }
+.upload-btn { display: none; margin-top: 8px; }
+.upload-area.has-file .upload-btn { display: inline-flex; }
+.upload-icon { font-size: 36px; color: #aaa; margin-bottom: 8px; }
+.upload-text { font-size: 15px; color: #666; }
+.upload-hint { font-size: 12px; color: #aaa; margin-top: 6px; }
+.upload-area input[type=file] { display: none; }
+.upload-status { margin-top: 12px; font-size: 14px; color: #4caf50; display: none; }
+.upload-error { color: #e53935; margin-top: 8px; font-size: 14px; display: none; }
+.section { background: #fff; border-radius: 8px; padding: 20px 24px; margin-top: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.section-title {
+  font-size: 15px; font-weight: 600; margin-bottom: 14px; color: #1a1a2e;
+  display: flex; align-items: center; gap: 8px;
+}
+.tier-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.tier-check-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 6px;
+  background: #f8f9fa; border: 1px solid #e8eaed;
+  cursor: pointer; user-select: none; font-size: 13px;
+  transition: all .15s;
+}
+.tier-check-item:hover { background: #eef1f5; }
+.tier-check-item.checked { border-color: #4a90d9; background: #eef4fb; }
+.tier-check-item input[type=checkbox] { display: none; }
+.color-swatch {
+  display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+  border: 1px solid rgba(0,0,0,.1); flex-shrink: 0;
+}
+.score-table-wrap { overflow-x: auto; margin-top: 6px; }
+.score-table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
+.score-table th {
+  background: #f0f4f8; padding: 8px 10px;
+  border: 1px solid #dde3e9; white-space: nowrap;
+  font-weight: 600; font-size: 12px; color: #444;
+}
+.score-table td {
+  border: 1px solid #dde3e9; padding: 4px;
+  text-align: center; vertical-align: middle;
+}
+.score-table input[type=text] {
+  width: 72px; padding: 5px 6px; border: 1px solid #d0d5dd;
+  border-radius: 4px; text-align: center; font-size: 13px;
+  outline: none; transition: border-color .15s;
+}
+.score-table input[type=text]:focus { border-color: #4a90d9; box-shadow: 0 0 0 2px rgba(74,144,217,.15); }
+.tier-row-label {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; font-size: 13px; font-weight: 500;
+  white-space: nowrap;
+}
+.tier-row-label .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.no-tiers-msg { color: #999; font-size: 13px; padding: 20px 0; text-align: center; }
+.paste-area { margin-top: 14px; }
+.paste-area textarea {
+  width: 100%; min-height: 80px; padding: 10px 12px;
+  border: 1px solid #d0d5dd; border-radius: 6px;
+  font-family: "Consolas", "Courier New", monospace; font-size: 13px;
+  resize: vertical; outline: none;
+}
+.paste-area textarea:focus { border-color: #4a90d9; box-shadow: 0 0 0 2px rgba(74,144,217,.15); }
+.paste-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.paste-hint { font-size: 12px; color: #999; margin-top: 4px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px; border: none; border-radius: 6px;
+  font-size: 14px; cursor: pointer; transition: all .15s;
+  font-weight: 500;
+}
+.btn-primary { background: #4a90d9; color: #fff; }
+.btn-primary:hover { background: #357abd; }
+.btn-primary:disabled { background: #a0c4e8; cursor: not-allowed; }
+.btn-secondary { background: #e8eaed; color: #444; }
+.btn-secondary:hover { background: #d2d6dc; }
+.btn-success { background: #43a047; color: #fff; }
+.btn-success:hover { background: #388e3c; }
+.btn-success:disabled { background: #a5d6a7; cursor: not-allowed; }
+.btn-warning { background: #ffa726; color: #fff; }
+.btn-warning:hover { background: #fb8c00; }
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+.loading {
+  display: none; align-items: center; gap: 8px;
+  padding: 8px 0; font-size: 14px; color: #666;
+}
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid #d0d5dd; border-top-color: #4a90d9;
+  border-radius: 50%; animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#config-area { display: none; }
+.file-info {
+  display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px;
+  font-size: 13px; color: #555;
+}
+.file-info span { background: #f0f4f8; padding: 4px 10px; border-radius: 4px; }
+.msg-error { color: #d32f2f; background: #ffebee; padding: 10px 16px; border-radius: 6px; font-size: 14px; margin-top: 12px; }
+.msg-success { color: #2e7d32; background: #e8f5e9; padding: 10px 16px; border-radius: 6px; font-size: 14px; margin-top: 12px; }
+@media (max-width: 600px) {
+  .container { padding: 16px 12px; }
+  .score-table input[type=text] { width: 56px; font-size: 12px; }
+  .section { padding: 14px 16px; }
+  .tier-check-item { font-size: 12px; padding: 4px 8px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📊 成绩分层分析系统</h1>
+  <p class="subtitle">上传 Excel 成绩表，设置分数线，自动生成带颜色标记和分析表的结果文件</p>
+
+  <!-- ═══ Upload ═══ -->
+  <div class="section">
+    <div class="section-title">📁 上传成绩表</div>
+    <div class="upload-area" id="uploadArea">
+      <div class="inner-content upload-icon-text">
+        <div class="upload-icon">📄</div>
+        <div class="upload-text" id="uploadText">点击选择或拖拽 .xlsx 文件到此处</div>
+        <div class="upload-hint">支持 .xlsx 格式，最大 50MB</div>
+      </div>
+      <div class="file-name-display" id="fileNameDisplay"></div>
+      <button class="btn btn-success upload-btn" id="startAnalysisBtn" type="button">🚀 开始分析</button>
+      <input type="file" id="fileInput" accept=".xlsx">
+    </div>
+    <div class="upload-status" id="uploadStatus"></div>
+    <div class="upload-error" id="uploadError"></div>
+    <div class="loading" id="uploadLoading"><div class="spinner"></div><span>正在解析文件…</span></div>
+    <div class="file-info" id="fileInfo" style="display:none;"></div>
+  </div>
+
+  <!-- ═══ Configuration ═══ -->
+  <div id="config-area">
+    <div class="section">
+      <div class="section-title">🎯 选择启用层次</div>
+      <div class="tier-grid" id="tierGrid"></div>
+    </div>
+    <div class="section">
+      <div class="section-title">
+        <span>📏 设置分数线</span>
+        <span style="font-size:12px;font-weight:400;color:#888;">（启用层次后在此填写各科分数线）</span>
+      </div>
+      <div id="scoreLinesArea">
+        <div class="no-tiers-msg">请先在上方启用层次，分数线输入区域将自动出现</div>
+      </div>
+      <div class="paste-area">
+        <div class="paste-row">
+          <button class="btn btn-secondary btn-sm" type="button" id="pasteBtn">📋 粘贴分数线</button>
+          <span style="font-size:12px;color:#999;">从 Excel 复制后粘贴到下方文本框</span>
+        </div>
+        <textarea id="pasteTextarea" placeholder="在此粘贴从 Excel 复制的分数线表格（Tab 分隔）&#10;格式示例：&#10;层次	总分	语文	数学&#10;清北	670	125	135&#10;985	640	120	128"></textarea>
+        <div class="paste-hint">第一行为表头，后续行为数据，用 Tab 分隔列。层次名和科目名须与系统完全一致。</div>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+      <button class="btn btn-success" id="processBtn">⚡ 处理并下载</button>
+      <div class="loading" id="processLoading"><div class="spinner"></div><span>正在生成 Excel…</span></div>
+      <span id="processError" class="msg-error" style="display:none;margin:0;flex:1;"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== State =====
+let uploadData = null;
+let uploadedFile = null;
+
+// ===== DOM refs =====
+const uploadArea = document.getElementById('uploadArea');
+const fileInput = document.getElementById('fileInput');
+const uploadText = document.getElementById('uploadText');
+const uploadStatus = document.getElementById('uploadStatus');
+const uploadError = document.getElementById('uploadError');
+const uploadLoading = document.getElementById('uploadLoading');
+const fileInfo = document.getElementById('fileInfo');
+const configArea = document.getElementById('config-area');
+const tierGrid = document.getElementById('tierGrid');
+const scoreLinesArea = document.getElementById('scoreLinesArea');
+const pasteBtn = document.getElementById('pasteBtn');
+const pasteTextarea = document.getElementById('pasteTextarea');
+const processBtn = document.getElementById('processBtn');
+const processLoading = document.getElementById('processLoading');
+const processError = document.getElementById('processError');
+
+// ===== Upload handlers =====
+uploadArea.addEventListener('click', function() { fileInput.click(); });
+document.getElementById('startAnalysisBtn').addEventListener('click', function(e) { e.stopPropagation(); doUpload(); });
+
+uploadArea.addEventListener('dragover', function(e) { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', function() { uploadArea.classList.remove('dragover'); });
+uploadArea.addEventListener('drop', function(e) {
+  e.preventDefault();
+  uploadArea.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+
+fileInput.addEventListener('change', function() {
+  if (fileInput.files.length > 0) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.name.endsWith('.xlsx')) {
+    showUploadError('仅支持 .xlsx 格式文件');
+    return;
+  }
+  uploadedFile = file;
+  uploadArea.classList.add('has-file');
+  document.getElementById('fileNameDisplay').textContent = '✅ 已选择：' + file.name;
+  uploadError.style.display = 'none';
+  uploadStatus.style.display = 'none';
+  uploadLoading.style.display = 'none';
+  configArea.style.display = 'none';
+}
+
+function doUpload() {
+  if (!uploadedFile) return;
+  uploadLoading.style.display = 'flex';
+  uploadStatus.style.display = 'none';
+  configArea.style.display = 'none';
+  var formData = new FormData();
+  formData.append('file', uploadedFile);
+
+  fetch('/api/upload', { method: 'POST', body: formData })
+    .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+    .then(function(res) {
+      uploadLoading.style.display = 'none';
+      if (!res.ok) { showUploadError(res.data.error || '解析失败'); return; }
+      uploadData = res.data;
+      uploadStatus.textContent = '✅ 解析成功：' + res.data.row_count + ' 条学生记录，' + res.data.subject_columns.length + ' 个科目列';
+      uploadStatus.style.display = 'block';
+      var infoHTML = '<span>📊 ' + res.data.row_count + ' 名学生</span>';
+      infoHTML += '<span>📋 ' + res.data.subject_columns.length + ' 个科目</span>';
+      infoHTML += '<span>🏷️ 层次: ' + res.data.detected_tiers.join('、') + '</span>';
+      fileInfo.innerHTML = infoHTML;
+      fileInfo.style.display = 'flex';
+      buildTierCheckboxes();
+      buildScoreLines();
+      configArea.style.display = 'block';
+      showUploadError('');
+    })
+    .catch(function(err) {
+      uploadLoading.style.display = 'none';
+      showUploadError('网络错误: ' + err.message);
+    });
+}
+
+function showUploadError(msg) {
+  if (!msg) { uploadError.style.display = 'none'; return; }
+  uploadError.textContent = '❌ ' + msg;
+  uploadError.style.display = 'block';
+}
+
+// ===== Tier checkboxes =====
+function buildTierCheckboxes() {
+  var allTiers = uploadData.all_tiers;
+  var colors = uploadData.tier_colors;
+  var detected = uploadData.detected_tiers;
+  tierGrid.innerHTML = '';
+
+  allTiers.forEach(function(tier) {
+    var label = document.createElement('label');
+    label.className = 'tier-check-item';
+    label.dataset.tier = tier;
+
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.value = tier;
+
+    var swatch = document.createElement('span');
+    swatch.className = 'color-swatch';
+    swatch.style.background = '#' + (colors[tier] || 'ccc');
+
+    var nameSpan = document.createElement('span');
+    nameSpan.textContent = tier;
+    if (detected.indexOf(tier) >= 0) {
+      nameSpan.textContent += ' ⚡';
+      nameSpan.title = '该层次存在于数据中';
+    }
+
+    label.appendChild(cb);
+    label.appendChild(swatch);
+    label.appendChild(nameSpan);
+
+    cb.addEventListener('change', function() {
+      label.classList.toggle('checked', cb.checked);
+      buildScoreLines();
+    });
+
+    tierGrid.appendChild(label);
+  });
+}
+
+function getEnabledTiers() {
+  var checked = [];
+  document.querySelectorAll('.tier-check-item input[type=checkbox]:checked').forEach(function(cb) {
+    checked.push(cb.value);
+  });
+  return checked;
+}
+
+// ===== Score lines table =====
+function buildScoreLines() {
+  var enabled = getEnabledTiers();
+  if (enabled.length === 0) {
+    scoreLinesArea.innerHTML = '<div class="no-tiers-msg">请先在上方启用层次，分数线输入区域将自动出现</div>';
+    return;
+  }
+
+  var subjects = uploadData.subject_columns;
+  var colors = uploadData.tier_colors;
+  var allTiers = uploadData.all_tiers;
+  var cols = ['总分'].concat(subjects);
+  var orderedEnabled = allTiers.filter(function(t) { return enabled.indexOf(t) >= 0; });
+
+  var html = '<div class="score-table-wrap"><table class="score-table"><thead><tr><th>层次</th>';
+  cols.forEach(function(c) { html += '<th>' + c + '</th>'; });
+  html += '</tr></thead><tbody>';
+
+  orderedEnabled.forEach(function(tier) {
+    var color = colors[tier] || 'ccc';
+    html += '<tr>';
+    html += '<td><div class="tier-row-label"><span class="dot" style="background:#' + color + '"></span>' + tier + '</div></td>';
+    cols.forEach(function(col) {
+      var inputId = 'score-' + tier + '-' + col;
+      html += '<td><input type="text" class="score-input" data-tier="' + tier + '" data-col="' + col + '" id="' + inputId + '" placeholder="—" autocomplete="off"></td>';
+    });
+    html += '</tr>';
+  });
+
+  html += '</tbody></table></div>';
+  scoreLinesArea.innerHTML = html;
+}
+
+// ===== Paste handler =====
+pasteBtn.addEventListener('click', function() {
+  var text = pasteTextarea.value.trim();
+  if (!text) { pasteTextarea.focus(); return; }
+
+  var lines = text.split('\n').filter(function(l) { return l.trim(); });
+  if (lines.length < 2) { alert('粘贴内容至少需要 2 行（表头 + 数据）'); return; }
+
+  // Auto-detect delimiter
+  var delimiter = '\t';
+  if (lines[0].split('\t').length < 2) {
+    var ss = lines[0].split(/\s{2,}/).filter(function(s) { return s.trim(); });
+    if (ss.length >= 2) delimiter = 'spaces';
+  }
+
+  var headers;
+  if (delimiter === 'spaces') {
+    headers = lines[0].split(/\s{2,}/).map(function(h) { return h.trim(); }).filter(function(h) { return h; });
+  } else {
+    headers = lines[0].split('\t').map(function(h) { return h.trim(); });
+  }
+  headers = headers.filter(function(h) { return h; });
+
+  if (headers.length < 2) {
+    alert('表头至少需要 2 列，当前只检测到 ' + headers.length + ' 列。\n请确认数据用 Tab 或多个空格分隔');
+    return;
+  }
+
+  var dataCols = headers.slice(1);
+  var filledCount = 0;
+  var unmatchedCols = {};
+  var skippedTiers = {};
+
+  var checkedTiers = {};
+  document.querySelectorAll('.tier-check-item input[type=checkbox]:checked').forEach(function(cb) {
+    checkedTiers[cb.value] = true;
+  });
+
+  for (var i = 1; i < lines.length; i++) {
+    var cells;
+    if (delimiter === 'spaces') {
+      cells = lines[i].split(/\s{2,}/).map(function(c) { return c.trim(); }).filter(function(c) { return c; });
+    } else {
+      cells = lines[i].split('\t').map(function(c) { return c.trim(); });
+    }
+    if (cells.length < 2) continue;
+
+    var tierName = cells[0];
+    if (!checkedTiers[tierName]) { skippedTiers[tierName] = true; continue; }
+
+    var dataValues = cells.slice(1);
+
+    for (var j = 0; j < dataCols.length && j < dataValues.length; j++) {
+      var colName = dataCols[j];
+      var value = dataValues[j];
+      if (!colName || value === '' || value === '-') continue;
+
+      // Primary: data attribute lookup
+      var input = document.querySelector('.score-input[data-tier="' + tierName + '"][data-col="' + colName + '"]');
+      if (!input) {
+        // Fallback: ID lookup
+        input = document.getElementById('score-' + tierName + '-' + colName);
+      }
+      if (input) {
+        input.value = value;
+        filledCount++;
+      } else {
+        unmatchedCols[colName] = true;
+      }
+    }
+  }
+
+  if (filledCount > 0) {
+    var msg = '✅ 成功填充 ' + filledCount + ' 个分数线数值';
+    var uCols = Object.keys(unmatchedCols);
+    var sTiers = Object.keys(skippedTiers);
+    if (uCols.length > 0) msg += '\n⚠️ 未匹配科目: ' + uCols.join('、');
+    if (sTiers.length > 0) msg += '\n⚠️ 未启用层次: ' + sTiers.join('、');
+    alert(msg);
+  } else {
+    var detail = '未匹配到任何可填充的数值。\n';
+    var cKeys = Object.keys(checkedTiers);
+    if (cKeys.length === 0) detail += '请先勾选启用层次。';
+    else detail += '已启用: ' + cKeys.join('、');
+    var uCols = Object.keys(unmatchedCols);
+    var sTiers = Object.keys(skippedTiers);
+    if (uCols.length > 0) detail += '\n未匹配科目: ' + uCols.join('、');
+    if (sTiers.length > 0) detail += '\n未启用层次: ' + sTiers.join('、');
+    detail += '\n请确认层次名和科目名完全一致';
+    alert(detail);
+  }
+});
+
+// ===== Process handler =====
+processBtn.addEventListener('click', function() {
+  var enabled = getEnabledTiers();
+  if (enabled.length === 0) { showProcessError('请至少启用一个层次'); return; }
+  if (!uploadedFile) { showProcessError('请先上传文件'); return; }
+
+  var scoreLines = {};
+  enabled.forEach(function(tier) {
+    scoreLines[tier] = {};
+    var totalInput = document.getElementById('score-' + tier + '-总分');
+    scoreLines[tier]['总分'] = (totalInput && totalInput.value.trim()) || '';
+    uploadData.subject_columns.forEach(function(subj) {
+      var input = document.getElementById('score-' + tier + '-' + subj);
+      scoreLines[tier][subj] = (input && input.value.trim()) || '';
+    });
+  });
+
+  var config = {
+    enabled_tiers: enabled,
+    score_lines: scoreLines,
+    subject_columns: uploadData.subject_columns
+  };
+  processBtn.disabled = true;
+  processLoading.style.display = 'flex';
+  processError.style.display = 'none';
+
+  var formData = new FormData();
+  formData.append('file', uploadedFile);
+  formData.append('config', JSON.stringify(config));
+
+  fetch('/api/process', { method: 'POST', body: formData })
+    .then(function(r) {
+      if (!r.ok) return r.json().then(function(d) { throw new Error(d.error || '处理失败'); });
+      return r.blob();
+    })
+    .then(function(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = '成绩分析_输出.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      processBtn.disabled = false;
+      processLoading.style.display = 'none';
+    })
+    .catch(function(err) {
+      processBtn.disabled = false;
+      processLoading.style.display = 'none';
+      showProcessError(err.message);
+    });
+});
+
+function showProcessError(msg) {
+  if (!msg) { processError.style.display = 'none'; return; }
+  processError.textContent = '❌ ' + msg;
+  processError.style.display = 'block';
+}
+</script>
+</body>
+</html>
